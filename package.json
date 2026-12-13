@@ -1,6 +1,6 @@
 {
   "name": "dsh-go-exam-helper",
-  "version": "1.7.15",
+  "version": "1.7.16",
   "description": "DSH Go 答题助手（安卓）：自动盯住答题页面，把答案弹成顶部通知；本地题库优先，没有就调模型。适配 DSH Go 原生界面与网页端；自动识别需安卓手机 + 手机操控开启并保持亮屏，iOS/PC 不支持。作者：JLTT · 官网：https://go.dshtui.com",
   "keywords": [
     "dsh",
@@ -55,7 +55,7 @@
     }
   },
   "engines": {
-    "dsh": ">=0.2.1-rc.2 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
   },
   "dshGo": {
     "v": 1,
