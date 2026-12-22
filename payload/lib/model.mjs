@@ -1,4 +1,6 @@
 // 调模型答题：固定温度、强制单字母、按题目指纹缓存（同一题永远同一答案）。
+// 2.0 架构：优先通过宿主注入的 requestChat（IPC -> ctx.deepseekAuth）代理发起请求，子进程零凭据；
+// 仅在独立命令行调试模式下保留直连回退。
 import fs from 'node:fs'
 
 const fmtOpts = (opts) => opts.map((o) => `${o.letter}. ${o.text}`).join('\n')
@@ -32,28 +34,41 @@ function pickLetters (text, multi) {
   return m ? m[1] : ''
 }
 
-const CONF = (text) => (/\"confidence\"\s*:\s*\"low\"/i.test(text) ? 'low' : 'high')
+const CONF = (text) => (/"confidence"\s*:\s*"low"/i.test(text) ? 'low' : 'high')
 
-export function createAnswerer ({ token, cacheFile, log = () => {} }) {
+export function createAnswerer ({ requestChat, token, apiKey, baseURL = 'https://api.deepseek.com', cacheFile, log = () => {} }) {
   let cache = {}
-  try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) } catch {}
+  if (cacheFile) {
+    try { cache = JSON.parse(fs.readFileSync(cacheFile, 'utf8')) } catch {}
+  }
   let timer = null
   const save = () => {
+    if (!cacheFile) return
     clearTimeout(timer)
     timer = setTimeout(() => {
       try { fs.writeFileSync(cacheFile, JSON.stringify(cache)) } catch {}
     }, 500)
+    if (typeof timer.unref === 'function') timer.unref()
   }
 
   async function callModel (content, maxTokens = 24) {
-    const r = await fetch('https://api.deepseek.com/chat/completions', {
+    const messages = [{ role: 'user', content }]
+    if (typeof requestChat === 'function') {
+      return String(await requestChat({ messages, maxTokens, temperature: 0, timeoutMs: 20000 }) || '').trim()
+    }
+    const headers = { 'Content-Type': 'application/json' }
+    if (apiKey) headers.Authorization = 'Bearer ' + apiKey
+    else if (token) headers['x-dsh-auth-token'] = token
+    else throw new Error('缺少模型代理或凭据')
+
+    const r = await fetch(baseURL.replace(/\/$/, '') + '/chat/completions', {
       method: 'POST',
-      headers: { 'x-dsh-auth-token': token, 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         model: 'deepseek-chat',
         temperature: 0,
         max_tokens: maxTokens,
-        messages: [{ role: 'user', content }],
+        messages,
       }),
       signal: AbortSignal.timeout(20000),
     })
@@ -85,11 +100,9 @@ export function createAnswerer ({ token, cacheFile, log = () => {} }) {
       save()
       return got
     }
-        return null
+    return null
   }
 
-  // 题库命中了，但答案文字在屏幕选项里找不到完全一致的项（考试端改了措辞）。
-  // 这时不要整题退化成"重新作答"，而是让模型只做一件事：在现有选项里挑与标准答案同义的那一项。
   answer.pick = async function pick (sig, question, opts, target) {
     const key = sig + ':pick'
     const hit = cache[key]

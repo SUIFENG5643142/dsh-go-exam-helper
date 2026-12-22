@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "答题助手 · 考试刷题",
-    "description": "答题助手：插件自动盯住答题页面，把答案弹成顶部通知——本地题库优先（可导入 csv/xlsx/json/tsv），没有就调模型。适配 DSH Go 的原生界面与网页端；自动识别需安卓手机 + 手机操控开启并保持亮屏，iOS、PC 端不支持。\n插件作者：JLTT\nDSH Go 官网：https://go.dshtui.com"
+    "description": "答题助手 v2.0（DSH 0.3.0-rc.2+ & DSH Go NA v1.5）：自动盯住答题页面，把答案弹成顶部通知——本地题库优先（支持系统文件选择器导入 csv/xlsx/json/tsv），未命中由宿主模型代理（ctx.deepseekAuth）作答。原生界面支持面板、常驻 Dock 与设置集成；自动识别需安卓手机 + 手机操控开启并保持亮屏，iOS、PC 端不支持。\n插件作者：JLTT\nDSH Go 官网：https://go.dshtui.com"
   }
 }

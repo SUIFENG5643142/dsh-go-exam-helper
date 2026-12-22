@@ -1,0 +1,32 @@
+# Dependencies & build/pack artifacts
+node_modules/
+*.tgz
+
+# Local secrets & environment
+.env
+.env.*
+*.pem
+*.key
+.credentials.yaml
+
+# Runtime user data & logs (never commit personal data)
+bank.json
+answers.json
+settings.json
+state.json
+watch.log
+watch.log.*
+watch.out
+plugin-err.log
+shot*.jpg
+fail-*
+debug-*.txt
+corpus/
+*.bak-*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

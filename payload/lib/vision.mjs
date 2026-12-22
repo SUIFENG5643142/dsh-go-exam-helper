@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 
 // 视觉读题：把截图直接交给多模态模型，一次拿到题干、选项和答案。
-// 相比 OCR：不依赖字体、分辨率、版面、字母标记，换任何 App / 网页都成立。
+// 2.0 架构：优先通过宿主注入的 requestChat（IPC -> ctx.deepseekAuth）代理发起请求，子进程零凭据。
 const PROMPT = `这是一张手机截图，里面可能是一道选择题。
 请读出题干和选项原文，并给出正确答案。
 
@@ -15,7 +15,6 @@ const PROMPT = `这是一张手机截图，里面可能是一道选择题。
 - confidence 是 "high" 或 "low"：截图文字看不清、或这题靠猜，就写 low；
 - 如果截图里不是选择题，输出 {"question":""}。`
 
-// 纯图形推理题：截图里没有可抄的文字，让它抄题干只会得到空结果，所以单独一条提示词
 const GRAPHIC_PROMPT = `这是一张图形推理题的截图：上面是题干图形序列（最后一个问号处是要找的图形），下面是 A B C D 四个选项图形。
 请找出图形变化的规律，选出符合规律的一项。
 
@@ -56,34 +55,50 @@ function shrink (jpgPath, fs, maxw = 760) {
   })
 }
 
-export async function readAndAnswer (jpgPath, { token, fetchImpl = fetch, fs, multi = false, graphic = false }) {
+export async function readAndAnswer (jpgPath, { requestChat, token, apiKey, baseURL = 'https://api.deepseek.com', fetchImpl = fetch, fs, multi = false, graphic = false }) {
   const sendPath = await shrink(jpgPath, fs)
   const b64 = fs.readFileSync(sendPath).toString('base64')
-  const r = await fetchImpl('https://api.deepseek.com/chat/completions', {
-    method: 'POST',
-    headers: { 'x-dsh-auth-token': token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'deepseek-chat',
-      temperature: 0,
-      max_tokens: 600,
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'text', text: graphic
-            ? GRAPHIC_PROMPT
-            : multi
-              ? PROMPT + '\n- 这是多选题：answer 写所有正确选项的字母，如 "AC"（不要空格、不要逗号）。'
-              : PROMPT },
-          { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } },
-        ],
-      }],
-    }),
-    signal: AbortSignal.timeout(60000),
-  })
-  if (!r.ok) throw new Error('vision HTTP ' + r.status)
-  const j = await r.json()
-  const msg = j.choices?.[0]?.message || {}
-  const data = parseJson(msg.content || '')
+  const messages = [{
+    role: 'user',
+    content: [
+      {
+        type: 'text',
+        text: graphic
+          ? GRAPHIC_PROMPT
+          : multi
+            ? PROMPT + '\n- 这是多选题：answer 写所有正确选项的字母，如 "AC"（不要空格、不要逗号）。'
+            : PROMPT,
+      },
+      { type: 'image_url', image_url: { url: 'data:image/jpeg;base64,' + b64 } },
+    ],
+  }]
+
+  let content = ''
+  if (typeof requestChat === 'function') {
+    content = String(await requestChat({ messages, maxTokens: 600, temperature: 0, timeoutMs: 60000 }) || '')
+  } else {
+    const headers = { 'Content-Type': 'application/json' }
+    if (apiKey) headers.Authorization = 'Bearer ' + apiKey
+    else if (token) headers['x-dsh-auth-token'] = token
+    else throw new Error('缺少视觉模型代理或凭据')
+
+    const r = await fetchImpl(baseURL.replace(/\/$/, '') + '/chat/completions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        temperature: 0,
+        max_tokens: 600,
+        messages,
+      }),
+      signal: AbortSignal.timeout(60000),
+    })
+    if (!r.ok) throw new Error('vision HTTP ' + r.status)
+    const j = await r.json()
+    content = String(j.choices?.[0]?.message?.content || '')
+  }
+
+  const data = parseJson(content)
   if (graphic) {
     const g = String(data?.answer || '').toUpperCase().replace(/[^A-F]/g, '')
     if (!g) return null
@@ -91,7 +106,7 @@ export async function readAndAnswer (jpgPath, { token, fetchImpl = fetch, fs, mu
       question: '',
       options: [],
       answer: g[0],
-      confidence: /"confidence"\s*:\s*"low"/i.test(msg.content || '') ? 'low' : 'high',
+      confidence: /"confidence"\s*:\s*"low"/i.test(content) ? 'low' : 'high',
       reason: String(data?.reason || ''),
     }
   }
@@ -104,6 +119,6 @@ export async function readAndAnswer (jpgPath, { token, fetchImpl = fetch, fs, mu
     question: String(data.question).trim(),
     options: data.options.map((t, i) => ({ letter: 'ABCDEF'[i], text: String(t).trim() })),
     answer: multi ? letters.join('') : letters[0],
-    confidence: /"confidence"\s*:\s*"low"/i.test(msg.content || '') ? 'low' : 'high',
+    confidence: /"confidence"\s*:\s*"low"/i.test(content) ? 'low' : 'high',
   }
 }

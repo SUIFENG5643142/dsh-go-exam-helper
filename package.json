@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-exam-helper",
-  "version": "1.7.16",
-  "description": "DSH Go 答题助手（安卓）：自动盯住答题页面，把答案弹成顶部通知；本地题库优先，没有就调模型。适配 DSH Go 原生界面与网页端；自动识别需安卓手机 + 手机操控开启并保持亮屏，iOS/PC 不支持。作者：JLTT · 官网：https://go.dshtui.com",
+  "version": "2.0.0",
+  "description": "DSH Go 答题助手（安卓）：自动盯住答题页面，把答案弹成顶部通知；本地题库优先，未命中由宿主模型代理作答。全面适配 DSH 0.3.0-rc.2+ 与 DSH Go NA v1.5（系统文件选择器、原生 Dock、设置集成与私有存储）；自动识别需安卓手机 + 手机操控开启并保持亮屏，iOS/PC 不支持。作者：JLTT · 官网：https://go.dshtui.com",
   "keywords": [
     "dsh",
     "dsh-plugin",
@@ -23,11 +23,14 @@
     "question-bank"
   ],
   "license": "MIT",
-  "author": "JLTT",
-  "homepage": "https://github.com/aishenkiki/dsh-go-exam-helper",
+  "author": "JLTT (Original: https://github.com/aishenkiki/dsh-go-exam-helper)",
+  "contributors": [
+    "SUIFENG5643142 (DSH 0.3.0-rc.2+ & NA v1.5 architecture upgrade)"
+  ],
+  "homepage": "https://github.com/SUIFENG5643142/dsh-go-exam-helper",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aishenkiki/dsh-go-exam-helper.git"
+    "url": "git+https://github.com/SUIFENG5643142/dsh-go-exam-helper.git"
   },
   "type": "module",
   "main": "lib/index.js",
@@ -37,28 +40,36 @@
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
+    "NOTICE.md",
     "docs",
     "client.js",
     "locale",
     "icon.svg"
   ],
+  "scripts": {
+    "preflight": "node tools/preflight.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
-      "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-conversation"
       ]
     }
   },
   "engines": {
-    "dsh": ">=0.2.1-rc.2 <0.4.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
   },
   "dshGo": {
     "v": 1,
+    "capabilities": [
+      "files"
+    ],
     "title": {
       "zh": "答题助手 · 考试刷题",
       "en": "Exam helper — quiz & exam"
@@ -75,7 +86,8 @@
           "icon": "chart",
           "placement": [
             "session.tab",
-            "features"
+            "features",
+            "chat.panel"
           ]
         }
       ],
@@ -97,7 +109,89 @@
             "zh": "答题助手",
             "en": "Exam"
           },
-          "icon": "book"
+          "icon": "book",
+          "effect": {
+            "type": "open",
+            "page": "panel:exam"
+          }
+        }
+      ],
+      "composer.docks": [
+        {
+          "id": "exam-dock",
+          "title": {
+            "zh": "答题助手",
+            "en": "Exam helper"
+          },
+          "icon": "book",
+          "collapsible": true,
+          "defaultCollapsed": true
+        }
+      ],
+      "settings.items": [
+        {
+          "id": "exam-billing",
+          "group": "plugins",
+          "kind": "select",
+          "label": {
+            "zh": "答题模型凭据",
+            "en": "Exam model auth"
+          },
+          "subtitle": {
+            "zh": "自动跟随对话路线，或指定账号 / API Key",
+            "en": "Follow chat route or pin account / key"
+          },
+          "icon": "settings",
+          "defaultValue": "auto",
+          "options": [
+            {
+              "value": "auto",
+              "label": {
+                "zh": "自动（跟随路由）",
+                "en": "Auto (follow route)"
+              }
+            },
+            {
+              "value": "account",
+              "label": {
+                "zh": "DeepSeek 账号",
+                "en": "DeepSeek account"
+              }
+            },
+            {
+              "value": "api-key",
+              "label": {
+                "zh": "DeepSeek API Key",
+                "en": "DeepSeek API key"
+              }
+            }
+          ]
+        },
+        {
+          "id": "exam-bank-only",
+          "group": "plugins",
+          "kind": "toggle",
+          "label": {
+            "zh": "仅用本地题库",
+            "en": "Local bank only"
+          },
+          "subtitle": {
+            "zh": "开启后未命中题库时不调用模型",
+            "en": "Skip model fallback on bank miss"
+          },
+          "icon": "book",
+          "defaultValue": false
+        },
+        {
+          "id": "exam-panel-entry",
+          "group": "plugins",
+          "kind": "panel",
+          "label": {
+            "zh": "打开答题助手",
+            "en": "Open exam helper"
+          },
+          "icon": "chart",
+          "panel": "exam"
         }
       ]
     }
@@ -105,6 +199,7 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"

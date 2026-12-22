@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Exam helper — quiz & exam",
-    "description": "Exam helper: the plugin watches the question page automatically and pops each answer as a heads-up notification — local bank first (import CSV, XLSX, JSON or TSV), model fallback. Works with the DSH Go native UI and the web UI; automatic recognition requires an Android phone with phone control enabled and the screen kept on. iOS and PC are not supported.\nPlugin author: JLTT\nDSH Go official site: https://go.dshtui.com"
+    "description": "Exam helper v2.0 (DSH 0.3.0-rc.2+ & DSH Go NA v1.5): watches the question page automatically and pops each answer as a heads-up notification — local bank first (import CSV, XLSX, JSON, or TSV via native file picker), host-proxied model fallback via ctx.deepseekAuth. Supports native panel, persistent Dock, settings integration, and authenticated Web UI; requires an Android phone with Phone Control enabled. iOS and PC are not supported.\nPlugin author: JLTT\nDSH Go official site: https://go.dshtui.com"
   }
 }

@@ -8,13 +8,10 @@ VER=$(node -p "require('./package.json').version")
 echo "== 发版 $VER"
 
 echo "== 1/5 预检"
-node tools/preflight.mjs | tail -3
+node tools/preflight.mjs
 
 echo "== 2/5 单测"
-cd /root/workspace/exam-helper
-cp /root/workspace/exam-helper-pkg/payload/lib/*.mjs lib/ 2>/dev/null || true
-node --test test/*.test.mjs 2>&1 | tail -5
-cd /root/workspace/exam-helper-pkg
+node --test test/*.test.mjs
 
 echo "== 3/5 发布到 npm"
 npm publish --registry=https://registry.npmjs.org \
